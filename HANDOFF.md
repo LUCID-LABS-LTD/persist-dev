@@ -163,6 +163,13 @@ transparently via the bind-mounted volume dirs.
 `BACKUP_TARGET` (needs `BACKUP_TARGET` set). `--cron-remove` deletes it. `dev backup` now rsyncs
 the **whole** `/workspace` (projects + agent config), so creds/context are actually backed up
 (previously only `projects/` was covered).
+### T8 — 1-Click Client Connection Wrapper (connect.sh & setup.sh --connect) ✅
+`connect.sh` — client-side connector script:
+- `curl -fsSL .../connect.sh | bash -s -- <server-ip>` connects in one command.
+- Remembers server IP in `~/.config/persist-dev/client.conf` for default reconnection.
+- Detects `mosh` vs `ssh` fallback, supports auto-reconnect loops (`--loop`).
+- `./setup.sh --connect` / `./setup.sh --link` on server prints client link box anytime.
+
 
 ### Persistence model (changed from symlinks → bind mounts)
 Agent config dirs (`~/.config`, `~/.codex`, `~/.gemini`, `~/.omp`) are now **bind-mounted** from

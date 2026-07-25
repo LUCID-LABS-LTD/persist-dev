@@ -256,11 +256,32 @@ remove_cron() {
   echo -e "${BOLD}${CYAN}== removed persist-dev backup cron entry ==${RESET}"
 }
 
+show_connect_info() {
+  local ip="$1"
+  echo
+  echo -e "${BOLD}${GREEN}======================================================================${RESET}"
+  echo -e "  ${BOLD}${CYAN}persist-dev is ready!${RESET}"
+  echo
+  echo -e "  ${BOLD}Server Tailscale IP:${RESET} ${GREEN}${ip}${RESET} (SSH Port: $PORT_SSH)"
+  echo
+  echo -e "  ${BOLD}1-CLICK CLIENT CONNECTION (Run on your laptop / phone / terminal):${RESET}"
+  echo -e "    ${BOLD}${CYAN}curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/connect.sh | bash -s -- ${ip}${RESET}"
+  echo
+  echo -e "  ${BOLD}OR direct Mosh command:${RESET}"
+  echo "    mosh --ssh=\"ssh -p $PORT_SSH\" dev@${ip} -- dev menu"
+  echo
+  echo -e "  ${BOLD}To print this connection box anytime, run on the server:${RESET}"
+  echo "    ./setup.sh --connect"
+  echo -e "${BOLD}${GREEN}======================================================================${RESET}"
+  echo
+}
+
 usage() {
   cat <<'EOF'
 Usage: sudo ./setup.sh [flags | commands]
        sudo TS_AUTHKEY=tskey-xxx ./setup.sh   # headless (no browser login)
        sudo PORT_SSH=2345 ./setup.sh           # custom SSH port
+  --connect, connect, --link, link  display client connection command & IP
   --status, status    show container status and port mappings
   --logs, logs        show container logs (tail 50)
   --restart, restart  restart the container
@@ -281,6 +302,12 @@ main() {
   echo
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --connect|connect|--link|link)
+        local ip
+        ip=$(tailscale ip -4 2>/dev/null | head -1 || echo "<tailscale-ip>")
+        show_connect_info "$ip"
+        exit 0
+        ;;
       --status|status)
         podman ps -a --filter name="$CONTAINER"
         podman port "$CONTAINER" || true
@@ -321,22 +348,14 @@ main() {
   if $CRON;       then install_cron; fi
   if $SECURE;     then secure_server "$ip"; fi
 
-  echo
-  echo -e "${BOLD}${GREEN}=============================================="
-  echo " persist-dev is up"
-  echo " Server Tailscale IP: $ip"
-  echo -e "==============================================${RESET}"
-  echo
-  echo "From your laptop / phone:"
-  echo "  mosh --ssh=\"ssh -p $PORT_SSH\" dev@$ip -- dev menu"
-  echo "  # or a specific project:"
-  echo "  mosh --ssh=\"ssh -p $PORT_SSH\" dev@$ip -- dev attach <name>"
-  echo
+  show_connect_info "$ip"
   if ! $SECURE; then
-    echo -e "${YELLOW}SECURITY:${RESET} 'dev' user password is 'dev'."
+    echo
+    echo -e "${YELLOW}SECURITY NOTICE:${RESET} 'dev' user default password is 'dev'."
     echo "  Change it (or run: ./setup.sh --secure):"
     echo "  ssh -p $PORT_SSH dev@$ip   # then: passwd"
     echo "  # or copy your key: ssh-copy-id -p $PORT_SSH dev@$ip"
+    echo
   fi
 }
 

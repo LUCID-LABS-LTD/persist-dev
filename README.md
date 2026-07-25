@@ -34,18 +34,22 @@ OpenCode session. Zero lost state.
 
 ## 5-minute setup
 
-On the always-on server:
+### Step 1: Run setup on your server
+
+On your Linux server:
 
 ```bash
-git clone https://github.com/LUCID-LABS-LTD/persist-dev && cd persist-dev
-sudo ./setup.sh
+curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/setup.sh | bash
+# or clone and run manually:
+# git clone https://github.com/LUCID-LABS-LTD/persist-dev && cd persist-dev && sudo ./setup.sh
 ```
 
 `setup.sh` installs Podman + Tailscale if missing, pulls the prebuilt image, runs the container,
-and prints your connect command. (Optional environment flags: `PORT_SSH=2222`, `MOSH_PORT_RANGE=60000-60050`, `PERSIST_MEM`, `PERSIST_CPUS`).
-**Headless server?** `tailscale up` normally opens a browser login. On a box with no browser,
-set `TS_AUTHKEY` to a key from *tailscale.com → Settings → Keys* and run
-`TS_AUTHKEY=tskey-xxxxx sudo ./setup.sh` — the script joins the tailnet for you, no browser needed.
+and prints your 1-click client connect command and server Tailscale IP.
+(Optional environment flags: `PORT_SSH=2222`, `MOSH_PORT_RANGE=60000-60050`, `PERSIST_MEM`, `PERSIST_CPUS`).
+
+**Headless server?** Set `TS_AUTHKEY` to a key from *tailscale.com → Settings → Keys → Generate auth key* and run
+`TS_AUTHKEY=tskey-auth-xxxxx sudo ./setup.sh` — the script joins the tailnet for you, no browser needed.
 
 ## Client setup
 
@@ -75,20 +79,42 @@ Then connect (next section).
 
 ## Connect from anywhere
 
-```bash
-# interactive project picker
-mosh --ssh="ssh -p 2222" dev@<tailscale-ip> -- dev menu
+### 1-Click Client Connection (Recommended)
 
-# jump straight into a project
-mosh --ssh="ssh -p 2222" dev@<tailscale-ip> -- dev attach <name>
+Run this single command on your laptop or terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/connect.sh | bash -s -- <server-ip>
 ```
 
-From a phone: open the Tailscale app, then Blink/Termius → `mosh dev@<tailscale-ip> -- dev menu`.
+Or if you have cloned the repo locally or installed the `connect` helper:
+
+```bash
+./connect.sh <server-ip>              # Connects to interactive project menu & saves IP
+./connect.sh <server-ip> <project>   # Attaches directly to a project
+./connect.sh                         # Automatically reconnects to your saved server IP
+./connect.sh --install               # Installs `connect` command to ~/.local/bin
+```
+
+> **Tip:** `connect.sh` automatically checks for `mosh`, falls back to `ssh` if mosh isn't installed yet, and caches your server IP so future connections are instant.
+
+### Direct Mosh / SSH commands
+
+```bash
+# interactive project picker
+mosh --ssh="ssh -p 2222" dev@<server-ip> -- dev menu
+
+# jump straight into a project
+mosh --ssh="ssh -p 2222" dev@<server-ip> -- dev attach <name>
+```
+
+From a phone: open the Tailscale app, then Blink/Termius → `mosh dev@<server-ip> -- dev menu`.
 > **First run — change the default password.** The `dev` user ships with password `dev`. Before
-> anything else, either `ssh -p 2222 dev@<tailscale-ip>` → `passwd`, or copy your key with
-> `ssh-copy-id -p 2222 dev@<tailscale-ip>` and run `sudo ./setup.sh --secure` for key-only SSH.
+> anything else, either `ssh -p 2222 dev@<server-ip>` → `passwd`, or copy your key with
+> `ssh-copy-id -p 2222 dev@<server-ip>` and run `sudo ./setup.sh --secure` for key-only SSH.
 > See [Security notes](#security-notes).
 
+> **Forgot your server IP or link command?** Run `./setup.sh --connect` on your server anytime to print your connection box.
 ## Harness-agnostic
 
 OpenCode was just the example. `persist-dev` launches **any** coding-agent TUI inside its own
