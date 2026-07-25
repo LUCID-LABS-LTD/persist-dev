@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# persist — Client CLI wrapper for persist-dev.
+# Connects your laptop/phone to your persist-dev server over mosh (or SSH fallback).
+#
+# Usage:
+#   persist                             Connect to saved server & project menu
+#   persist connect [SERVER_IP]         Connect & update saved server IP
+#   persist <project-name>              Attach straight to project
+#   persist attach <project-name>       Attach to project session
+#   persist new <name> [url]            Create & attach to project
+#   persist ls                          List all projects & status
+#   persist doctor                      Run environment health check
+#   persist --install                   Install `persist` to ~/.local/bin
+#
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/persist-dev"
+CONFIG_FILE="$CONFIG_DIR/client.conf"
+PORT_SSH="2222"
+SSH_ONLY=false
+LOOP_MODE=false
+SERVER_IP=""
+PROJECT_NAME=""
+REMOTE_CMD=""
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  BOLD=$'\033[1m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; CYAN=$'\033[0;36m'; RED=$'\033[0;31m'; RESET=$'\033[0m'
+else
+  BOLD=''; GREEN=''; YELLOW=''; CYAN=''; RED=''; RESET=''
+fi
+
+load_saved_ip() {
+  if [ -f "$CONFIG_FILE" ]; then
+    SERVER_IP="$(cat "$CONFIG_FILE" 2>/dev/null | tr -d '\r\n' | xargs)"
+  fi
+}
+
+save_ip() {
+  local ip="$1"
+  mkdir -p "$CONFIG_DIR"
+  echo "$ip" > "$CONFIG_FILE"
+}
+
+show_help() {
+  cat <<EOF
+${BOLD}persist-dev CLI Client Connector${RESET}
+
+Usage:
+  persist                             Connect to saved server & project menu
+  persist connect [SERVER_IP]         Connect & update saved server IP
+  persist <project-name>              Attach directly to a project
+  persist attach <name>               Attach to project session
+  persist new <name> [git-url]        Create & attach to a new project
+  persist ls                          List projects and session status
+  persist log <name>                  View project scrollback log
+  persist ctx [show|edit|sync|pull]   Shared agent context store
+  persist doctor                      Check client & server environment health
+  persist --install                   Install 'persist' command to ~/.local/bin
+
+Options:
+  -p, --port PORT       Host SSH port (default: 2222)
+  --ssh-only            Force plain SSH connection instead of mosh
+  --loop, -l            Auto-prompt to reconnect when disconnected
+  --install             Install 'persist' executable to ~/.local/bin
+  -h, --help            Show this help text
+EOF
+}
+
+install_shortcut() {
+  local target_dir="$HOME/.local/bin"
+  mkdir -p "$target_dir"
+  local target_file="$target_dir/persist"
+  local script_src="${BASH_SOURCE[0]}"
+  if [ -f "$script_src" ]; then
+    cp "$script_src" "$target_file"
+    chmod +x "$target_file"
+    ln -sf "$target_file" "$target_dir/connect" 2>/dev/null || true
+    ln -sf "$target_file" "$target_dir/persist-dev" 2>/dev/null || true
+    echo -e "${GREEN}[persist-dev] Installed 'persist' command to $target_file${RESET}"
+    if [[ ":$PATH:" != *":$target_dir:"* ]]; then
+      echo -e "${YELLOW}Note: Add $target_dir to your PATH to run 'persist' from anywhere:${RESET}"
+      echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
+    fi
+  else
+    echo -e "${RED}[persist-dev] Cannot locate script source to install.${RESET}" >&2
+    exit 1
+  fi
+}
+
+do_connect() {
+  local cmd_target="${1:-dev menu}"
+  echo -e "${BOLD}${CYAN}[persist-dev] Connecting to $SERVER_IP (SSH port $PORT_SSH)...${RESET}"
+  if [ "$SSH_ONLY" = "false" ] && command -v mosh >/dev/null 2>&1; then
+    mosh --ssh="ssh -p $PORT_SSH" "dev@$SERVER_IP" -- $cmd_target || true
+  else
+    if [ "$SSH_ONLY" = "false" ]; then
+      echo -e "${YELLOW}[persist-dev] mosh client not found; using SSH fallback.${RESET}" >&2
+      echo -e "${YELLOW}Tip: Install mosh (brew install mosh / apt install mosh) for IP roaming & instant reconnects.${RESET}" >&2
+    fi
+    ssh -t -p "$PORT_SSH" "dev@$SERVER_IP" -- $cmd_target || true
+  fi
+}
+
+run_client() {
+  local positionals=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -p|--port)
+        PORT_SSH="${2:-}"
+        [ -z "$PORT_SSH" ] && { echo "[persist-dev] -p/--port requires a port number" >&2; exit 1; }
+        shift 2
+        ;;
+      -p*)
+        PORT_SSH="${1#-p}"
+        shift
+        ;;
+      --port=*)
+        PORT_SSH="${1#*=}"
+        shift
+        ;;
+      --ssh-only)
+        SSH_ONLY=true
+        shift
+        ;;
+      --loop|-l)
+        LOOP_MODE=true
+        shift
+        ;;
+      --install)
+        install_shortcut
+        exit 0
+        ;;
+      -h|--help|help)
+        show_help
+        exit 0
+        ;;
+      -*)
+        echo "[persist-dev] unknown option: $1" >&2
+        show_help
+        exit 1
+        ;;
+      *)
+        positionals+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  local first="${positionals[0]:-}"
+  local second="${positionals[1]:-}"
+
+  case "$first" in
+    connect)
+      if [ -n "$second" ]; then
+        SERVER_IP="$second"
+        save_ip "$SERVER_IP"
+      else
+        load_saved_ip
+        if [ -z "$SERVER_IP" ] && [ -t 0 ]; then
+          echo -e "${BOLD}${CYAN}=== persist-dev Client Connection ===${RESET}"
+          read -r -p "Enter server Tailscale IP or MagicDNS address: " SERVER_IP
+          SERVER_IP="$(echo "$SERVER_IP" | tr -d '\r\n' | xargs)"
+        fi
+      fi
+      REMOTE_CMD="dev menu"
+      ;;
+    attach|a)
+      load_saved_ip
+      if [ -n "$second" ]; then
+        REMOTE_CMD="dev attach $second"
+      else
+        REMOTE_CMD="dev menu"
+      fi
+      ;;
+    new)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev new ${rest[*]}"
+      ;;
+    ls|list)
+      load_saved_ip
+      REMOTE_CMD="dev ls"
+      ;;
+    doctor|check)
+      load_saved_ip
+      REMOTE_CMD="dev doctor"
+      ;;
+    log)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev log ${rest[*]}"
+      ;;
+    ctx)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev ctx ${rest[*]}"
+      ;;
+    "")
+      load_saved_ip
+      if [ -z "$SERVER_IP" ] && [ -t 0 ]; then
+        echo -e "${BOLD}${CYAN}=== persist-dev Client Connection ===${RESET}"
+        read -r -p "Enter server Tailscale IP or MagicDNS address: " SERVER_IP
+        SERVER_IP="$(echo "$SERVER_IP" | tr -d '\r\n' | xargs)"
+      fi
+      REMOTE_CMD="dev menu"
+      ;;
+    *)
+      # If argument looks like an IP or hostname, set it as SERVER_IP!
+      if [[ "$first" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "$first" == *"."* ]]; then
+        SERVER_IP="$first"
+        save_ip "$SERVER_IP"
+        if [ -n "$second" ]; then
+          REMOTE_CMD="dev attach $second"
+        else
+          REMOTE_CMD="dev menu"
+        fi
+      else
+        # Otherwise assume it's a project name to attach to!
+        load_saved_ip
+        REMOTE_CMD="dev attach $first"
+      fi
+      ;;
+  esac
+
+  if [ -z "$SERVER_IP" ]; then
+    echo -e "${RED}[persist-dev] Error: Server IP or hostname required.${RESET}" >&2
+    echo "Run: persist connect <SERVER_IP>" >&2
+    exit 1
+  fi
+
+  save_ip "$SERVER_IP"
+
+  if [ "$LOOP_MODE" = "true" ]; then
+    while true; do
+      do_connect "$REMOTE_CMD"
+      if [ -t 0 ]; then
+        read -r -p "[persist-dev] Disconnected. Reconnect to $SERVER_IP? [Y/n] " ans || true
+        if [[ "$ans" =~ ^[Nn]$ ]]; then
+          echo "[persist-dev] Exited."
+          break
+        fi
+      else
+        break
+      fi
+    done
+  else
+    do_connect "$REMOTE_CMD"
+  fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  run_client "$@"
+fi

@@ -145,25 +145,21 @@ run_container() {
     podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
   fi
 
-  mkdir -p "$DATA_DIR"/.config "$DATA_DIR"/.codex "$DATA_DIR"/.gemini "$DATA_DIR"/.omp
+  mkdir -p "$DATA_DIR/home"
   # If running under sudo, ensure the real user owns the data directory so
   # rootless Podman (or manual inspections) work without permission errors.
   if [ -n "${SUDO_USER:-}" ]; then
     chown -R "$REAL_USER:$REAL_USER" "$DATA_DIR"
   fi
-  # Bind-mount the whole volume at /workspace AND its agent-config subdirs onto
-  # the dev home. The subdir mounts are nested inside $DATA_DIR on purpose:
-  # /workspace/.config etc. resolve to the very volume paths mounted at
-  # /home/dev/.config, so config persists without symlinks.
+  # Bind-mount /workspace AND /home/dev onto persistent host storage ($DATA_DIR).
+  # This makes 100% of the dev user's home directory persistent (dotfiles, ssh keys,
+  # bash history, installed tools, agent configs) across rebuilds & restarts.
   podman run -d --name "$CONTAINER" \
       -p "$PORT_SSH:22" \
       -p "$mosh_ports:$mosh_ports/udp" \
       -e "MOSH_PORT_RANGE=$mosh_ports" \
       -v "$DATA_DIR:/workspace" \
-      -v "$DATA_DIR/.config:/home/dev/.config" \
-      -v "$DATA_DIR/.codex:/home/dev/.codex" \
-      -v "$DATA_DIR/.gemini:/home/dev/.gemini" \
-      -v "$DATA_DIR/.omp:/home/dev/.omp" \
+      -v "$DATA_DIR/home:/home/dev" \
       --restart unless-stopped \
       "${extra[@]}" \
       "$IMAGE"

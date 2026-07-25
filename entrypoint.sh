@@ -47,15 +47,22 @@ sshd -t || { echo 'sshd config invalid; not starting' >&2; exit 1; }
 
 mkdir -p /var/run/sshd /workspace/projects
 
-# The four agent-config dirs are bind-mounted from the volume. Make sure they
-# exist on the volume and are owned by 'dev' so the agents can write to them.
-for d in /workspace/.config /workspace/.codex /workspace/.gemini /workspace/.omp; do
-  mkdir -p "$d"
+# Home & Workspace Persistence: /home/dev is mounted from persistent storage ($DATA_DIR/home).
+# Seed skeleton files (.bashrc, .profile, etc.) on first boot if /home/dev is empty.
+if [ ! -f /home/dev/.bashrc ]; then
+  echo "[persist-dev] Initializing persistent home directory /home/dev..."
+  cp -a /etc/skel/. /home/dev/ 2>/dev/null || true
+fi
+
+# Upgrade helper: if old /workspace/.config style dirs exist, migrate them to /home/dev
+for d in .config .codex .gemini .omp; do
+  if [ -d "/workspace/$d" ] && [ ! -d "/home/dev/$d" ]; then
+    cp -a "/workspace/$d" "/home/dev/$d" 2>/dev/null || true
+  fi
 done
-chown dev:dev /workspace 2>/dev/null || true
-for d in /workspace/.config /workspace/.codex /workspace/.gemini /workspace/.omp /workspace/projects; do
-  [ -d "$d" ] && chown -R dev:dev "$d" 2>/dev/null || true
-done
+
+mkdir -p /home/dev/.config /home/dev/.codex /home/dev/.gemini /home/dev/.omp /workspace/projects
+chown -R dev:dev /home/dev /workspace 2>/dev/null || true
 
 # Start sshd.
 /usr/sbin/sshd

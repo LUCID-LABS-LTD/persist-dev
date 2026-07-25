@@ -163,20 +163,23 @@ transparently via the bind-mounted volume dirs.
 `BACKUP_TARGET` (needs `BACKUP_TARGET` set). `--cron-remove` deletes it. `dev backup` now rsyncs
 the **whole** `/workspace` (projects + agent config), so creds/context are actually backed up
 (previously only `projects/` was covered).
-### T8 — 1-Click Client Connection Wrapper (connect.sh & setup.sh --connect) ✅
-`connect.sh` — client-side connector script:
-- `curl -fsSL .../connect.sh | bash -s -- <server-ip>` connects in one command.
-- Remembers server IP in `~/.config/persist-dev/client.conf` for default reconnection.
-- Detects `mosh` vs `ssh` fallback, supports auto-reconnect loops (`--loop`).
+### T8 — 1-Click `persist` Client CLI & Setup Connect Box ✅
+`persist` — dedicated client CLI connector script:
+- `curl -fsSL .../persist | bash -s -- connect <server-ip>` connects in one command.
+- `persist connect [IP]` sets/updates saved IP in `~/.config/persist-dev/client.conf`.
+- `persist <name>` or `persist attach <name>` attaches straight to a project session.
+- `persist new <name> [git-url]` creates & attaches to a new project.
+- `persist --install` installs `persist` executable to `~/.local/bin/persist`.
 - `./setup.sh --connect` / `./setup.sh --link` on server prints client link box anytime.
 
-
-### Persistence model (changed from symlinks → bind mounts)
-Agent config dirs (`~/.config`, `~/.codex`, `~/.gemini`, `~/.omp`) are now **bind-mounted** from
-the volume (`$DATA_DIR/{.config,.codex,.gemini,.omp}`) straight onto the dev home by `podman run`.
-`entrypoint.sh` no longer symlinks; it just ensures the dirs exist and are owned by `dev`. This is
-rm-rf-safe: an agent that deletes its config dir can't orphan persistence the way a symlink could.
-
+### Persistence model (Full `/home/dev` & `/workspace` volume mounts)
+The entire `/home/dev` directory is **bind-mounted** from host persistent storage (`$DATA_DIR/home:/home/dev`).
+`entrypoint.sh` seeds skeleton files (`.bashrc`, `.profile`) on first boot if `/home/dev` is empty and migrates legacy config dirs.
+This makes 100% of the dev user's home directory persistent:
+- All dotfiles (`.bashrc`, `.bash_history`, `.ssh`, `.gitconfig`)
+- All installed tools (`~/.local`, `npm -g`, `pip --user`, `cargo`)
+- All agent auth and sessions (`~/.config`, `~/.codex`, `~/.gemini`, `~/.omp`)
+- All projects in `/workspace/projects`
 ### T8 — Novice Onboarding & Tmux Status Bar ✅
 - Added an informative status bar in `config/tmux.conf`:
   - `set -g status on`

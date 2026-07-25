@@ -79,25 +79,27 @@ Then connect (next section).
 
 ## Connect from anywhere
 
-### 1-Click Client Connection (Recommended)
+### `persist` Client CLI (Recommended)
 
-Run this single command on your laptop or terminal:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/connect.sh | bash -s -- <server-ip>
-```
-
-Or if you have cloned the repo locally or installed the `connect` helper:
+Run this single command on your laptop or terminal to connect to your server menu:
 
 ```bash
-./connect.sh <server-ip>              # Connects to interactive project menu & saves IP
-./connect.sh <server-ip> <project>   # Attaches directly to a project
-./connect.sh                         # Automatically reconnects to your saved server IP
-./connect.sh --install               # Installs `connect` command to ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/persist | bash -s -- connect <server-ip>
 ```
 
-> **Tip:** `connect.sh` automatically checks for `mosh`, falls back to `ssh` if mosh isn't installed yet, and caches your server IP so future connections are instant.
+Or install `persist` to your local `~/.local/bin` so you can type `persist` anywhere:
 
+```bash
+./persist --install                 # Installs 'persist' command locally
+persist                             # Connects to your saved server & project menu
+persist connect <server-ip>         # Connects & updates your saved server IP
+persist <project-name>              # Attaches directly to a project
+persist new <name> [git-url]        # Creates & attaches to a new project
+persist ls                          # Lists all projects on your server
+persist doctor                      # Checks client & server connection health
+```
+
+> **Tip:** `persist` automatically checks for `mosh`, falls back to `ssh` if mosh isn't installed yet, and caches your server IP in `~/.config/persist-dev/client.conf` so future connections are instant.
 ### Direct Mosh / SSH commands
 
 ```bash
@@ -136,15 +138,15 @@ dev harness add ollama "ollama run qwen2.5-coder"
 ```
 
 Note on **Hermes** (this agent): it runs on your own machine, not inside the dev box, so it's
-excluded by design — you drive `persist-dev` *from* Hermes, you don't run Hermes *in* it.
+All agent config, installed tools, and shell history live on the persistent volume (`$DATA_DIR/home`)
+and are **bind-mounted** straight onto `/home/dev` and `/workspace`, so **100% of your home directory
+is persistent across container rebuilds and restarts**.
 
-## Multi-project workflow
-
-Every project is its own tmux session, so switching is instant and nothing collides:
-
-| command | what it does |
-| --- | --- |
-| `dev new <name> [git-url] [--harness H]` | create a project dir + tmux session, launch harness `H` (auto-restarts on crash) |
+This means:
+- Your `.bashrc`, `.profile`, and `.bash_history` persist completely.
+- Your SSH keys (`~/.ssh`), git credentials, and dotfiles stay intact.
+- Any installed packages (`~/.local`, `npm -g`, `pip --user`, `cargo`) persist.
+- All agent auth and sessions (`~/.config`, `~/.codex`, `~/.gemini`, `~/.omp`) survive rebuilds.
 | `dev ls` | list projects, attach state, and which harness each uses |
 | `dev attach <name>` | jump into a project's live session (auto-creates it if missing) |
 | `dev run <name> [harness]` | launch/relaunch a harness inside an existing project's session |
