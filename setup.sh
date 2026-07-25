@@ -258,17 +258,26 @@ remove_cron() {
 
 show_connect_info() {
   local ip="$1"
+  local dns_name=""
+  if command -v tailscale >/dev/null 2>&1; then
+    dns_name=$(tailscale status --self --json 2>/dev/null | grep -o '"DNSName":"[^"]*"' | head -1 | cut -d'"' -f4 | sed 's/\.$//' || true)
+  fi
+  local addr="${dns_name:-$ip}"
+
   echo
   echo -e "${BOLD}${GREEN}======================================================================${RESET}"
   echo -e "  ${BOLD}${CYAN}persist-dev is ready!${RESET}"
   echo
   echo -e "  ${BOLD}Server Tailscale IP:${RESET} ${GREEN}${ip}${RESET} (SSH Port: $PORT_SSH)"
+  if [ -n "$dns_name" ]; then
+    echo -e "  ${BOLD}Tailscale MagicDNS:${RESET} ${GREEN}${dns_name}${RESET}"
+  fi
   echo
   echo -e "  ${BOLD}1-CLICK CLIENT CONNECTION (Run on your laptop / phone / terminal):${RESET}"
-  echo -e "    ${BOLD}${CYAN}curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/connect.sh | bash -s -- ${ip}${RESET}"
+  echo -e "    ${BOLD}${CYAN}curl -fsSL https://raw.githubusercontent.com/LUCID-LABS-LTD/persist-dev/main/connect.sh | bash -s -- ${addr}${RESET}"
   echo
   echo -e "  ${BOLD}OR direct Mosh command:${RESET}"
-  echo "    mosh --ssh=\"ssh -p $PORT_SSH\" dev@${ip} -- dev menu"
+  echo "    mosh --ssh=\"ssh -p $PORT_SSH\" dev@${addr} -- dev menu"
   echo
   echo -e "  ${BOLD}To print this connection box anytime, run on the server:${RESET}"
   echo "    ./setup.sh --connect"
