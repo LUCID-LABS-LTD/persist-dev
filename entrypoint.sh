@@ -61,7 +61,7 @@ for d in .config .codex .gemini .omp; do
   fi
 done
 
-mkdir -p /home/dev/.config /home/dev/.codex /home/dev/.gemini /home/dev/.omp /workspace/projects
+mkdir -p /home/dev/.config /home/dev/.codex /home/dev/.gemini /home/dev/.omp /home/dev/.local /home/dev/.cache /workspace/projects
 chown -R dev:dev /home/dev /workspace 2>/dev/null || true
 
 # Start sshd.

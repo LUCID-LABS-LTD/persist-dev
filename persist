@@ -195,6 +195,30 @@ run_client() {
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev ctx ${rest[*]}"
       ;;
+    run|launch)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev run ${rest[*]}"
+      ;;
+    stop|kill)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev stop ${rest[*]}"
+      ;;
+    rm|remove)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev rm ${rest[*]}"
+      ;;
+    rename|mv)
+      load_saved_ip
+      local rest=("${positionals[@]:1}")
+      REMOTE_CMD="dev rename ${rest[*]}"
+      ;;
+    link|url|oauth)
+      load_saved_ip
+      REMOTE_CMD="dev link"
+      ;;
     "")
       load_saved_ip
       if [ -z "$SERVER_IP" ] && [ -t 0 ]; then

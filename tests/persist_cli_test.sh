@@ -64,6 +64,19 @@ check "persist ls target" 0 grep -q "dev ls" <<< "$ls_out"
 doc_out=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" doctor 2>&1 || true)
 check "persist doctor target" 0 grep -q "dev doctor" <<< "$doc_out"
 
+# 9. Test persist stop, rm, run, rename
+stop_out=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" stop my-proj 2>&1 || true)
+check "persist stop target" 0 grep -q "dev stop my-proj" <<< "$stop_out"
+
+rm_out=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" rm my-proj 2>&1 || true)
+check "persist rm target" 0 grep -q "dev rm my-proj" <<< "$rm_out"
+
+run_out=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" run my-proj codex 2>&1 || true)
+check "persist run target" 0 grep -q "dev run my-proj codex" <<< "$run_out"
+
+rename_out=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" rename old-proj new-proj 2>&1 || true)
+check "persist rename target" 0 grep -q "dev rename old-proj new-proj" <<< "$rename_out"
+
 # 9. Test persist --install
 tmp_home="$(mktemp -d)"
 HOME="$tmp_home" bash "$PERSIST_SCRIPT" --install >/dev/null 2>&1 || true
