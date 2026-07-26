@@ -65,7 +65,8 @@ mkdir -p /home/dev/.config /home/dev/.codex /home/dev/.gemini /home/dev/.omp /wo
 chown -R dev:dev /home/dev /workspace 2>/dev/null || true
 
 # Start sshd.
-/usr/sbin/sshd
+sshd_bin=$(command -v sshd || echo /usr/sbin/sshd)
+"$sshd_bin"
 
 # Ensure a tmux server exists for the dev user so project sessions persist
 # independently of any SSH/mosh viewer.

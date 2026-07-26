@@ -17,7 +17,7 @@
 #   MOSH_PORT_RANGE=60000-60050  UDP port range for mosh (defaults to 60000-60050)
 set -euo pipefail
 
-IMAGE="ghcr.io/LUCID-LABS-LTD/persist-dev:latest"
+IMAGE="ghcr.io/lucid-labs-ltd/persist-dev:latest"
 CONTAINER="persist-dev"
 PORT_SSH="${PORT_SSH:-2222}"
 REAL_USER="${SUDO_USER:-$USER}"
@@ -85,9 +85,8 @@ ensure_mosh() {
     return 0
   fi
   echo "  mosh-server missing in container; installing..."
-  # The container is debian-based, so apt is the right manager here.
   podman exec "$CONTAINER" bash -c \
-    "apt-get update -y >/dev/null 2>&1; apt-get install -y mosh" \
+    "command -v pacman >/dev/null 2>&1 && pacman -Sy --noconfirm mosh || { apt-get update -y >/dev/null 2>&1 && apt-get install -y mosh; }" \
     || {
       echo -e "  ${YELLOW}[warn]${RESET} [persist-dev] could not auto-install mosh-server." >&2
       echo "  Install 'mosh' in the container manually; mosh connections" >&2

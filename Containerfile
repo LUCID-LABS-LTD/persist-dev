@@ -1,9 +1,11 @@
-FROM debian:bookworm-slim
+FROM archlinux:base
 
-ENV DEBIAN_FRONTEND=noninteractive
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    openssh-server \
+RUN echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist \
+ && echo 'Server = https://mirrors.kernel.org/archlinux/$repo/os/$arch' >> /etc/pacman.d/mirrorlist \
+ && echo 'Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch' >> /etc/pacman.d/mirrorlist \
+ && echo 'Server = https://arch.mirror.constant.com/$repo/os/$arch' >> /etc/pacman.d/mirrorlist \
+ && pacman -Sy --noconfirm \
+    openssh \
     tmux \
     mosh \
     git \
@@ -11,17 +13,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     fzf \
     nano \
-    locales-all \
     sudo \
     nodejs \
     npm \
     unzip \
     qrencode \
-    && rm -rf /var/lib/apt/lists/* \
+    procps-ng \
+    && pacman -Scc --noconfirm \
     && mv /usr/bin/mosh-server /usr/bin/mosh-server.real
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8 BROWSER=/usr/local/bin/xdg-open
-RUN echo "LANG=C.UTF-8" > /etc/default/locale && echo "LC_ALL=C.UTF-8" >> /etc/default/locale
 
 # OpenCode CLI (https://opencode.ai). Version pinned for reproducible builds.
 ARG OPENCODE_VERSION=1.18.4
