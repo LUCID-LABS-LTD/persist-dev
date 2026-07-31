@@ -71,9 +71,11 @@ sudo apt install mosh          # mosh client (use dnf/yum/pacman/zypper/apk per 
 - Install **Tailscale** (tailscale.com/download) and **OpenSSH** (Settings → Apps → Optional features, or via WSL).
 - Connect through WSL, or a mosh-capable terminal.
 
-**Phone**
-- Install the **Tailscale** app and join the same tailnet.
-- Install a mosh-capable terminal: **Blink** (iOS) or **Termius** (iOS/Android).
+**Phone (Android / iOS)**
+- Install the **Tailscale** app and sign in with the **same account** as the server — the
+  server is only reachable from inside your tailnet, never from the public internet.
+- Install a terminal: **Termius** (Android/iOS), **Blink** (iOS), or **Termux** (Android, power users).
+- Credentials: host `<server-ip>`, port **2222**, user `dev`, password `dev` (change it — see below).
 
 Then connect (next section).
 
@@ -110,7 +112,11 @@ mosh --ssh="ssh -p 2222" dev@<server-ip> -- dev menu
 mosh --ssh="ssh -p 2222" dev@<server-ip> -- dev attach <name>
 ```
 
-From a phone: open the Tailscale app, then Blink/Termius → `mosh dev@<server-ip> -- dev menu`.
+From a phone: open the Tailscale app, then:
+- **Termius/Blink:** add a host with `<server-ip>`, port `2222`, user `dev`; connect over SSH,
+  then run `dev menu`. (mosh works too — Termius/Blink handle the UDP ports 60030–60050 for you.)
+- **Termux:** `pkg install openssh mosh curl`, then `mosh --ssh="ssh -p 2222" dev@<server-ip> -- dev menu`
+  (note the `-p 2222` — mosh defaults to SSH port 22 and will fail without it).
 > **First run — change the default password.** The `dev` user ships with password `dev`. Before
 > anything else, either `ssh -p 2222 dev@<server-ip>` → `passwd`, or copy your key with
 > `ssh-copy-id -p 2222 dev@<server-ip>` and run `sudo ./setup.sh --secure` for key-only SSH.
