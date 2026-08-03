@@ -443,12 +443,22 @@ cmd_link() {
   fi
   local url
   url=$(cat "$f")
+  local ts
+  ts=$(stat -c '%y' "$f" 2>/dev/null || stat -f '%Sm' "$f" 2>/dev/null || true)
+  [ -n "$ts" ] && echo "Captured: $ts"
   echo
   echo "=== Latest OAuth / Browser Link ==="
   echo "URL:"
   echo "  $url"
   echo
+  if [ -t 1 ]; then
+    # OSC 52: push the URL to the client's OS clipboard (tmux forwards it;
+    # works with kitty/alacritty/wezterm/most modern terminals).
+    printf '\033]52;c;%s\007' "$(printf '%s' "$url" | base64 -w0 2>/dev/null || true)"
+    echo "URL sent to your clipboard (OSC 52) - paste with Ctrl+Shift+V. If nothing happened, use: Ctrl-b m (mouse off) then drag-select."
+  fi
   if command -v qrencode >/dev/null 2>&1; then
+    echo
     echo "Scan QR code with your phone camera to open link:"
     echo
     qrencode -t UTF8 "$url" || true

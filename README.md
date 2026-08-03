@@ -212,6 +212,14 @@ wrapping `dev backup` is all you need for off-box durability.
 ### How do I detach from a session without closing my work?
 Press **`Ctrl+b`**, release both keys, then press **`d`**. Your project keeps running in the background. To return or switch projects, run `dev menu`.
 
+### How do I open or copy a long login (OAuth) link from inside a harness?
+When a harness (omp, opencode, claude…) asks you to open a browser URL, the link is usually longer than your pane, so it **wraps onto several lines** — and a wrapped URL only makes the *first* line clickable (Ctrl+Click then opens a truncated link). tmux's mouse mode also swallows drag-selection (the highlight disappears on release). Any of these work:
+
+1. **Zoom first** — `Ctrl+b` then `z` zooms the pane to full window width so the URL fits on one line, then Ctrl+Click it. Press `Ctrl+b z` again to unzoom.
+2. **Select natively** — `Ctrl+b` then `m` toggles tmux mouse mode **off**; drag-select now behaves like a normal terminal and the highlight stays. Toggle back with the same keys. (On many terminals, holding **Shift** while dragging also selects natively.)
+3. **`dev link`** — the container automatically captures the link whenever a harness tries to open a browser, saves it, and prints a phone-scan **QR code**. Run `dev link` any time to re-print the URL + QR; it also pushes the URL straight to your clipboard via OSC 52 (paste with Ctrl+Shift+V) where supported.
+4. Prefer typing over clicking? Use the provider's **API key** instead of OAuth where available (e.g. `omp /login` → API key).
+
 ### How do I enter my API keys (OpenAI / Anthropic / Gemini)?
 Attach to your project (`dev attach <name>`) and log in directly:
 - **Claude Code**: run `claude` (or set `export ANTHROPIC_API_KEY="sk-..."` in `~/.bashrc`)
