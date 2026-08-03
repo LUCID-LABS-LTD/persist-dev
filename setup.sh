@@ -159,7 +159,7 @@ run_container() {
       -e "MOSH_PORT_RANGE=$mosh_ports" \
       -v "$DATA_DIR:/workspace" \
       -v "$DATA_DIR/home:/home/dev" \
-      --restart unless-stopped \
+      --restart always \
       "${extra[@]}" \
       "$IMAGE"
   echo -e "${BOLD}${CYAN}== started container (mosh ports: $mosh_ports/udp) ==${RESET}"
