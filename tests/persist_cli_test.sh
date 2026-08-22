@@ -87,6 +87,10 @@ ls_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST
 check "persist ls uses ssh not mosh" 0 bash -c "grep -q 'SSH ARGS' <<< '$ls_route' && ! grep -q 'MOSH ARGS' <<< '$ls_route'"
 attach_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" attach my-proj 2>&1 || true)
 check "persist attach still uses mosh" 0 grep -q "MOSH ARGS" <<< "$attach_route"
+ctx_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" ctx show notes 2>&1 || true)
+check "persist ctx show uses ssh not mosh" 0 bash -c "grep -q 'SSH ARGS' <<< '$ctx_route' && ! grep -q 'MOSH ARGS' <<< '$ctx_route'"
+upd_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" update 2>&1 || true)
+check "persist update routes to dev update over ssh" 0 bash -c "grep -q 'dev update' <<< '$upd_route' && ! grep -q 'MOSH ARGS' <<< '$upd_route'"
 # Cleanup
 rm -rf "$tmp_conf_dir" "$tmp_conf_dir2" "$tmp_bin" "$tmp_home"
 

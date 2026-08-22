@@ -681,7 +681,7 @@ main() {
 ensure_user_path() {
   mkdir -p "$HOME/.local/bin"
   local rc="$HOME/.bashrc"
-  if ! grep -q '.local/bin' "$rc" 2>/dev/null; then
+  if ! grep -qF '.local/bin' "$rc" 2>/dev/null; then
     {
       echo ''
       echo '# persist-dev: user-local harness installs (dev update) shadow image versions'
@@ -703,7 +703,9 @@ run_updater() {
   # $1 = harness name; runs its user-space updater. Returns 0 on success.
   case "$1" in
     opencode) curl -fsSL https://opencode.ai/install | bash ;;                       # -> ~/.opencode/bin
-    omp)      PI_INSTALL_DIR="$HOME/.local/bin" curl -fsSL https://omp.sh/install | sh -s -- --binary ;;
+    omp)      # env must be exported INSIDE a subshell: 'VAR=x curl | sh' only
+              # applies VAR to curl, not to the installer sh reading stdin.
+              (export PI_INSTALL_DIR="$HOME/.local/bin"; curl -fsSL https://omp.sh/install | sh -s -- --binary) ;;
     claude)   curl -fsSL https://claude.ai/install.sh | bash ;;                      # -> ~/.local/bin
     codex)    npm install -g --prefix "$HOME/.local" @openai/codex@latest --silent ;;# -> ~/.local/bin
     *) return 1 ;;
@@ -715,6 +717,15 @@ cmd_update() {
   [[ "${1:-}" == "-q" || "${1:-}" == "--quiet" ]] && quiet=true
   ensure_user_path
 
+  # Single-writer lock: manual runs and the entrypoint daily loop must not
+  # race into concurrent installers of the same binary.
+  local state_dir="$HOME/.local/state/persist-dev"
+  mkdir -p "$state_dir"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$state_dir/update.lock"
+    flock -n 9 || { echo "[persist-dev] another update is already running" >&2; exit 1; }
+  fi
+
   local busy
   busy=$(harnesses_running)
   if [ "$busy" -gt 0 ]; then
@@ -725,12 +736,19 @@ cmd_update() {
 
   local h failed=0
   for h in opencode omp claude codex; do
+    # Re-check under the lock: a session may have started while earlier
+    # installers were downloading — never swap binaries under a live TUI.
+    busy=$(harnesses_running)
+    if [ "$busy" -gt 0 ]; then
+      echo "[persist-dev] session started during update — aborting remaining updaters." >&2
+      exit 1
+    fi
     $quiet || echo "--- updating $h ..."
-    if run_updater "$h" > /tmp/dev-update-$h.log 2>&1; then
+    if run_updater "$h" > "$state_dir/update-$h.log" 2>&1; then
       $quiet || echo "    ok: $(command -v "$h" 2>/dev/null || echo '?') $("$h" --version 2>/dev/null | head -1 || true)"
     else
       failed=$((failed + 1))
-      echo "[persist-dev] $h update FAILED (log: /tmp/dev-update-$h.log)" >&2
+      echo "[persist-dev] $h update FAILED (log: $state_dir/update-$h.log)" >&2
     fi
   done
   if [ "$failed" -eq 0 ]; then

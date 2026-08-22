@@ -55,6 +55,7 @@ Usage:
   persist log <name>                  View project scrollback log
   persist ctx [show|edit|sync|pull]   Shared agent context store
   persist doctor                      Check client & server environment health
+  persist update                      Update server harnesses (skips if projects running)
   persist --install                   Install 'persist' command to ~/.local/bin
 
 Options:
@@ -199,6 +200,9 @@ run_client() {
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev ctx ${rest[*]}"
+      # ctx edit is interactive (opens $EDITOR); every other subcommand's
+      # output would be erased by mosh's alternate-screen teardown.
+      if [ "${rest[0]:-show}" != "edit" ]; then MOSH_OK=false; fi
       ;;
     run|launch)
       load_saved_ip
@@ -227,6 +231,11 @@ run_client() {
     link|url|oauth)
       load_saved_ip
       REMOTE_CMD="dev link"
+      MOSH_OK=false
+      ;;
+    update)
+      load_saved_ip
+      REMOTE_CMD="dev update"
       MOSH_OK=false
       ;;
     "")
