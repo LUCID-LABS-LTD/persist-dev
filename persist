@@ -21,7 +21,7 @@ SSH_ONLY=false
 LOOP_MODE=false
 SERVER_IP=""
 PROJECT_NAME=""
-REMOTE_CMD=""
+MOSH_OK=true
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
   BOLD=$'\033[1m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; CYAN=$'\033[0;36m'; RED=$'\033[0;31m'; RESET=$'\033[0m'
@@ -90,7 +90,9 @@ install_shortcut() {
 do_connect() {
   local cmd_target="${1:-dev menu}"
   echo -e "${BOLD}${CYAN}[persist-dev] Connecting to $SERVER_IP (SSH port $PORT_SSH)...${RESET}"
-  if [ "$SSH_ONLY" = "false" ] && command -v mosh >/dev/null 2>&1; then
+  # Non-interactive commands must NOT use mosh: its alternate-screen teardown
+  # erases all output on exit, so e.g. `persist ls` flashes and vanishes.
+  if [ "$SSH_ONLY" = "false" ] && [ "$MOSH_OK" = "true" ] && command -v mosh >/dev/null 2>&1; then
     mosh --ssh="ssh -p $PORT_SSH" "dev@$SERVER_IP" -- $cmd_target || true
   else
     if [ "$SSH_ONLY" = "false" ]; then
@@ -180,15 +182,18 @@ run_client() {
     ls|list)
       load_saved_ip
       REMOTE_CMD="dev ls"
+      MOSH_OK=false
       ;;
     doctor|check)
       load_saved_ip
       REMOTE_CMD="dev doctor"
+      MOSH_OK=false
       ;;
     log)
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev log ${rest[*]}"
+      MOSH_OK=false
       ;;
     ctx)
       load_saved_ip
@@ -199,25 +204,30 @@ run_client() {
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev run ${rest[*]}"
+      MOSH_OK=false
       ;;
     stop|kill)
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev stop ${rest[*]}"
+      MOSH_OK=false
       ;;
     rm|remove)
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev rm ${rest[*]}"
+      MOSH_OK=false
       ;;
     rename|mv)
       load_saved_ip
       local rest=("${positionals[@]:1}")
       REMOTE_CMD="dev rename ${rest[*]}"
+      MOSH_OK=false
       ;;
     link|url|oauth)
       load_saved_ip
       REMOTE_CMD="dev link"
+      MOSH_OK=false
       ;;
     "")
       load_saved_ip

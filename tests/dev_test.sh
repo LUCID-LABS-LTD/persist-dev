@@ -87,5 +87,13 @@ hadd_out=$(cmd_harness_add non_existent_bin_xyz "non_existent_bin_xyz_cmd --flag
 check "cmd_harness_add binary missing warning" 0 grep -q "is not in PATH" <<< "$hadd_out"
 check "cmd_harness_add binary missing WARN badge" 0 grep -q "\[persist-dev\]" <<< "$hadd_out"
 
+# cmd_update refuses while project sessions run (fake tmux reports one)
+tmp_bin2="$(mktemp -d)"
+printf '#!/bin/sh\necho "main: 1 windows"\necho "proj-alpha: 1 windows"\n' > "$tmp_bin2/tmux"
+chmod +x "$tmp_bin2/tmux"
+upd_err=$(HOME="$(mktemp -d)" PATH="$tmp_bin2:$PATH" cmd_update 2>&1) || true
+check "cmd_update skips while session runs" 0 grep -q "skipping update" <<< "$upd_err"
+rm -rf "$tmp_bin2"
+
 if [ "$fail" -ne 0 ]; then echo "$fail test(s) failed"; exit 1; fi
 echo "all dev tests passed"

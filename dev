@@ -564,6 +564,7 @@ Commands:
                          Manage shared agent context notes
   backup                 Backup /workspace to BACKUP_TARGET via rsync
   harness <list|add>     List or add custom harness configurations
+  update [-q]            Update harnesses (skips while project sessions run)
   link                   Show latest captured OAuth link and QR code
   menu                   Interactive fzf project selector
   help                   Show this help message
@@ -650,6 +651,7 @@ main() {
   case "$cmd" in
     ls|list)        cmd_ls "$@" ;;
     new)            cmd_new "$@" ;;
+    update)         cmd_update "$@" ;;
     attach|a)       cmd_attach "$@" ;;
     run|launch)     cmd_run "$@" ;;
     stop|kill)      cmd_stop "$@" ;;
@@ -668,9 +670,77 @@ main() {
                     esac ;;
     help|-h|--help) cmd_help "$@" ;;
     menu|"")        cmd_menu "$@" ;;
-    *)              echo "[persist-dev] dev: unknown command '$cmd'" >&2; echo "[persist-dev] usage: dev <ls|new|attach|run|stop|rm|rename|log|doctor|ctx|backup|harness|link|menu|help>" >&2; exit 1 ;;
+    *)              echo "[persist-dev] dev: unknown command '$cmd'" >&2; echo "[persist-dev] usage: dev <ls|new|attach|run|stop|rm|rename|log|doctor|ctx|backup|harness|link|update|menu|help>" >&2; exit 1 ;;
   esac
+}
+
+# Runtime harness updates. Installs user-local builds under $HOME/.local/bin
+# (persistent volume) so they shadow the image's pinned versions and survive
+# rebuilds. Refuses to run while any project session is alive: swapping a
+# binary under a live TUI corrupts the session.
+ensure_user_path() {
+  mkdir -p "$HOME/.local/bin"
+  local rc="$HOME/.bashrc"
+  if ! grep -q '.local/bin' "$rc" 2>/dev/null; then
+    {
+      echo ''
+      echo '# persist-dev: user-local harness installs (dev update) shadow image versions'
+      echo 'export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"'
+    } >> "$rc"
+  fi
+  export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+}
+
+harnesses_running() {
+  local s n=0
+  for s in $(tmux ls -F '#{session_name}' 2>/dev/null || true); do
+    [[ "$s" == proj-* ]] && n=$((n + 1))
+  done
+  echo "$n"
+}
+
+run_updater() {
+  # $1 = harness name; runs its user-space updater. Returns 0 on success.
+  case "$1" in
+    opencode) curl -fsSL https://opencode.ai/install | bash ;;                       # -> ~/.opencode/bin
+    omp)      PI_INSTALL_DIR="$HOME/.local/bin" curl -fsSL https://omp.sh/install | sh -s -- --binary ;;
+    claude)   curl -fsSL https://claude.ai/install.sh | bash ;;                      # -> ~/.local/bin
+    codex)    npm install -g --prefix "$HOME/.local" @openai/codex@latest --silent ;;# -> ~/.local/bin
+    *) return 1 ;;
+  esac
+}
+
+cmd_update() {
+  local quiet=false
+  [[ "${1:-}" == "-q" || "${1:-}" == "--quiet" ]] && quiet=true
+  ensure_user_path
+
+  local busy
+  busy=$(harnesses_running)
+  if [ "$busy" -gt 0 ]; then
+    echo "[persist-dev] $busy project session(s) running — skipping update." >&2
+    echo "[persist-dev] Updates install automatically once nothing is running, or: dev stop <name> && dev update" >&2
+    exit 1
+  fi
+
+  local h failed=0
+  for h in opencode omp claude codex; do
+    $quiet || echo "--- updating $h ..."
+    if run_updater "$h" > /tmp/dev-update-$h.log 2>&1; then
+      $quiet || echo "    ok: $(command -v "$h" 2>/dev/null || echo '?') $("$h" --version 2>/dev/null | head -1 || true)"
+    else
+      failed=$((failed + 1))
+      echo "[persist-dev] $h update FAILED (log: /tmp/dev-update-$h.log)" >&2
+    fi
+  done
+  if [ "$failed" -eq 0 ]; then
+    $quiet || echo "[persist-dev] All harnesses up to date. New versions apply to newly started sessions."
+  else
+    echo "[persist-dev] $failed updater(s) failed." >&2
+    exit 1
+  fi
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   main "$@"
 fi
+

@@ -82,6 +82,11 @@ tmp_home="$(mktemp -d)"
 HOME="$tmp_home" bash "$PERSIST_SCRIPT" --install >/dev/null 2>&1 || true
 check "persist --install creates binary" 0 [ -x "$tmp_home/.local/bin/persist" ]
 
+# 10. Test non-interactive commands bypass mosh (mosh teardown erases output)
+ls_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" ls 2>&1 || true)
+check "persist ls uses ssh not mosh" 0 bash -c "grep -q 'SSH ARGS' <<< '$ls_route' && ! grep -q 'MOSH ARGS' <<< '$ls_route'"
+attach_route=$(XDG_CONFIG_HOME="$tmp_conf_dir2" PATH="$tmp_bin:$PATH" bash "$PERSIST_SCRIPT" attach my-proj 2>&1 || true)
+check "persist attach still uses mosh" 0 grep -q "MOSH ARGS" <<< "$attach_route"
 # Cleanup
 rm -rf "$tmp_conf_dir" "$tmp_conf_dir2" "$tmp_bin" "$tmp_home"
 
@@ -90,3 +95,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 echo "all persist CLI tests passed"
+

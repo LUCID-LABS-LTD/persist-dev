@@ -220,6 +220,9 @@ When a harness (omp, opencode, claude…) asks you to open a browser URL, the li
 3. **`dev link`** — the container automatically captures the link whenever a harness tries to open a browser, saves it, and prints a phone-scan **QR code**. Run `dev link` any time to re-print the URL + QR; it also pushes the URL straight to your clipboard via OSC 52 (paste with Ctrl+Shift+V) where supported.
 4. Prefer typing over clicking? Use the provider's **API key** instead of OAuth where available (e.g. `omp /login` → API key).
 
+### How do I update the AI harnesses?
+Run **`dev update`**. It installs user-local builds under `~/.local/bin` (they survive container rebuilds) and **skips itself while any project session is running** — once nothing runs it updates automatically (the container retries daily). New versions apply to newly started sessions; run `dev stop <name>` first if you want to update immediately.
+
 ### How do I enter my API keys (OpenAI / Anthropic / Gemini)?
 Attach to your project (`dev attach <name>`) and log in directly:
 - **Claude Code**: run `claude` (or set `export ANTHROPIC_API_KEY="sk-..."` in `~/.bashrc`)

@@ -72,5 +72,9 @@ sshd_bin=$(command -v sshd || echo /usr/sbin/sshd)
 # independently of any SSH/mosh viewer.
 su - dev -c 'tmux new-session -d -s main 2>/dev/null || true'
 
+# Daily best-effort harness auto-update. `dev update` skips itself while any
+# project session runs, so this never disturbs live work.
+su - dev -c 'nohup sh -c "sleep 300; while :; do /usr/local/bin/dev update -q >/dev/null 2>&1 || true; sleep 86400; done" >/dev/null 2>&1 &' || true
+
 # Keep the container alive.
 exec tail -f /dev/null
