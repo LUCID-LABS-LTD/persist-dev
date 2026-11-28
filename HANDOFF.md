@@ -233,8 +233,7 @@ mosh --ssh="ssh -p 2222" dev@<tailscale-ip> -- dev new test https://github.com/o
 
 ## 9. User / tone notes
 
-- **User: Imbol** (@imb0l_1 on Telegram, GitHub `imb0l`). Blunt, no-BS, Nigerian (university,
-  Mechatronics), UTC+1. Builds things himself; wants **every flag/option explained** (what it
+- **User: Imbol** (@imb0l_1 on Telegram, GitHub `imb0l`). Blunt, no-BS, Nigerian (Mechatronics), UTC+1. Builds things himself; wants **every flag/option explained** (what it
   does, why, and what breaks without it). Respond in plain language, no filler, no sugarcoating.
 - **Hermes** (this agent's family) is deliberately excluded from the harness list — it drives the
   box from the user's machine, it is not run inside the container.
